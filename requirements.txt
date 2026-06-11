@@ -1,0 +1,15 @@
+azure-functions==1.21.3
+azure-identity==1.17.1
+azure-mgmt-datafactory==8.0.0
+azure-storage-blob==12.22.0
+azure-storage-file-datalake==12.16.0
+azure-keyvault-secrets==4.8.0
+pyodbc==5.1.0
+requests==2.32.3
+python-dotenv==1.0.1
+fuzzywuzzy==0.18.0
+python-Levenshtein==0.25.1
+aiohttp==3.9.5
+pytest==8.2.0
+pytest-mock==3.14.0
+pytest-asyncio==0.23.7

@@ -1,0 +1,808 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "DataPilot ADF Connector",
+    "description": "Power Platform custom connector for Azure Data Factory operations via DataPilot. Enables natural language pipeline management through Copilot Studio.",
+    "version": "1.0"
+  },
+  "host": "your-function-app.azurewebsites.net",
+  "basePath": "/api",
+  "schemes": ["https"],
+  "consumes": ["application/json"],
+  "produces": ["application/json"],
+  "securityDefinitions": {
+    "api_key": {
+      "type": "apiKey",
+      "name": "x-functions-key",
+      "in": "header"
+    }
+  },
+  "security": [{"api_key": []}],
+  "paths": {
+    "/adf/factories": {
+      "get": {
+        "operationId": "listFactories",
+        "summary": "List ADF factories",
+        "description": "List all Azure Data Factory instances in the configured subscription.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List of factories",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean"},
+                "data": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {"type": "string"},
+                      "location": {"type": "string"},
+                      "id": {"type": "string"}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {"description": "Server error", "schema": {"$ref": "#/definitions/ErrorResponse"}}
+        }
+      }
+    },
+    "/adf/pipelines": {
+      "get": {
+        "operationId": "listPipelines",
+        "summary": "List pipelines",
+        "description": "List all pipelines in the configured ADF factory.",
+        "parameters": [
+          {
+            "name": "factory_name",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Optional factory name override"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of pipelines",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean"},
+                "data": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {"type": "string"},
+                      "description": {"type": "string"},
+                      "activities_count": {"type": "integer"}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {"description": "Server error", "schema": {"$ref": "#/definitions/ErrorResponse"}}
+        }
+      }
+    },
+    "/adf/pipelines/status": {
+      "post": {
+        "operationId": "getPipelineStatus",
+        "summary": "Get pipeline run status",
+        "description": "Get the status of a specific pipeline run including activity-level details.",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["run_id"],
+              "properties": {
+                "run_id": {"type": "string", "description": "Pipeline run ID"}
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pipeline run status",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean"},
+                "data": {"$ref": "#/definitions/PipelineRunStatus"}
+              }
+            }
+          },
+          "400": {"description": "Bad request", "schema": {"$ref": "#/definitions/ErrorResponse"}},
+          "404": {"description": "Run not found", "schema": {"$ref": "#/definitions/ErrorResponse"}},
+          "500": {"description": "Server error", "schema": {"$ref": "#/definitions/ErrorResponse"}}
+        }
+      }
+    },
+    "/adf/pipelines/trigger": {
+      "post": {
+        "operationId": "triggerPipeline",
+        "summary": "Trigger a pipeline",
+        "description": "Trigger a pipeline run with optional parameters.",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["pipeline_name"],
+              "properties": {
+                "pipeline_name": {"type": "string", "description": "Name of the pipeline to trigger"},
+                "parameters": {"type": "object", "description": "Optional pipeline parameters"}
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pipeline triggered",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean"},
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "run_id": {"type": "string"},
+                    "pipeline_name": {"type": "string"},
+                    "message": {"type": "string"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Bad request", "schema": {"$ref": "#/definitions/ErrorResponse"}},
+          "500": {"description": "Server error", "schema": {"$ref": "#/definitions/ErrorResponse"}}
+        }
+      }
+    },
+    "/adf/pipelines/cancel": {
+      "post": {
+        "operationId": "cancelPipeline",
+        "summary": "Cancel a pipeline run",
+        "description": "Cancel a running pipeline by its run ID.",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["run_id"],
+              "properties": {
+                "run_id": {"type": "string", "description": "Pipeline run ID to cancel"}
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pipeline cancelled",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean"},
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "message": {"type": "string"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Bad request", "schema": {"$ref": "#/definitions/ErrorResponse"}},
+          "500": {"description": "Server error", "schema": {"$ref": "#/definitions/ErrorResponse"}}
+        }
+      }
+    },
+    "/adf/linked-services": {
+      "get": {
+        "operationId": "listLinkedServices",
+        "summary": "List linked services",
+        "description": "List all linked services in the factory. Secrets are stripped from the response.",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Filter by type: blob, adls, sql, or all",
+            "enum": ["blob", "adls", "sql", "all"]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of linked services",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean"},
+                "data": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {"type": "string"},
+                      "type": {"type": "string"},
+                      "description": {"type": "string"},
+                      "connection_info": {"type": "object"}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {"description": "Server error", "schema": {"$ref": "#/definitions/ErrorResponse"}}
+        }
+      }
+    },
+    "/adf/datasets": {
+      "get": {
+        "operationId": "listDatasets",
+        "summary": "List datasets",
+        "description": "List all datasets in the factory with optional type filtering.",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Filter by dataset type"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of datasets",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean"},
+                "data": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {"type": "string"},
+                      "type": {"type": "string"},
+                      "linked_service": {"type": "string"},
+                      "schema": {"type": "array", "items": {"type": "object"}}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {"description": "Server error", "schema": {"$ref": "#/definitions/ErrorResponse"}}
+        }
+      }
+    },
+    "/adf/schema/blob": {
+      "post": {
+        "operationId": "getSchemaBlob",
+        "summary": "Get schema from Blob Storage",
+        "description": "Fetch column schema from an Azure Blob Storage file. Supports CSV, JSON, and Parquet.",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["linked_service_name", "container", "blob_path"],
+              "properties": {
+                "linked_service_name": {"type": "string", "description": "Blob Storage linked service name"},
+                "container": {"type": "string", "description": "Blob container name"},
+                "blob_path": {"type": "string", "description": "Path to the blob file"},
+                "file_format": {"type": "string", "description": "File format: csv, json, parquet", "enum": ["csv", "json", "parquet"]}
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File schema",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean"},
+                "data": {"$ref": "#/definitions/DatasetSchema"}
+              }
+            }
+          },
+          "400": {"description": "Bad request", "schema": {"$ref": "#/definitions/ErrorResponse"}},
+          "500": {"description": "Server error", "schema": {"$ref": "#/definitions/ErrorResponse"}}
+        }
+      }
+    },
+    "/adf/schema/adls": {
+      "post": {
+        "operationId": "getSchemaAdls",
+        "summary": "Get schema from ADLS Gen2",
+        "description": "Fetch column schema from an Azure Data Lake Storage Gen2 file.",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["linked_service_name", "filesystem", "file_path"],
+              "properties": {
+                "linked_service_name": {"type": "string", "description": "ADLS Gen2 linked service name"},
+                "filesystem": {"type": "string", "description": "ADLS filesystem name"},
+                "file_path": {"type": "string", "description": "Path to the file"},
+                "file_format": {"type": "string", "description": "File format: csv, json, parquet", "enum": ["csv", "json", "parquet"]}
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File schema",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean"},
+                "data": {"$ref": "#/definitions/DatasetSchema"}
+              }
+            }
+          },
+          "400": {"description": "Bad request", "schema": {"$ref": "#/definitions/ErrorResponse"}},
+          "500": {"description": "Server error", "schema": {"$ref": "#/definitions/ErrorResponse"}}
+        }
+      }
+    },
+    "/adf/schema/sql": {
+      "post": {
+        "operationId": "getSchemaSql",
+        "summary": "Get schema from SQL",
+        "description": "Fetch column schema from an Azure SQL or Synapse table via INFORMATION_SCHEMA.",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["linked_service_name", "schema_name", "table_name"],
+              "properties": {
+                "linked_service_name": {"type": "string", "description": "SQL linked service name"},
+                "schema_name": {"type": "string", "description": "Database schema name (e.g. dbo)"},
+                "table_name": {"type": "string", "description": "Table name"}
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Table schema",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean"},
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "columns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {"type": "string"},
+                          "type": {"type": "string"},
+                          "nullable": {"type": "boolean"},
+                          "max_length": {"type": "integer"}
+                        }
+                      }
+                    },
+                    "primary_keys": {"type": "array", "items": {"type": "string"}},
+                    "row_count_estimate": {"type": "integer"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Bad request", "schema": {"$ref": "#/definitions/ErrorResponse"}},
+          "500": {"description": "Server error", "schema": {"$ref": "#/definitions/ErrorResponse"}}
+        }
+      }
+    },
+    "/adf/datasets/blob": {
+      "post": {
+        "operationId": "createDatasetBlob",
+        "summary": "Create Blob dataset",
+        "description": "Create an Azure Blob Storage dataset in ADF.",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["dataset_name", "linked_service_name", "container"],
+              "properties": {
+                "dataset_name": {"type": "string", "description": "Name for the new dataset"},
+                "linked_service_name": {"type": "string", "description": "Blob Storage linked service"},
+                "container": {"type": "string", "description": "Blob container name"},
+                "folder_path": {"type": "string", "description": "Folder path within container"},
+                "file_name": {"type": "string", "description": "Optional file name (omit for wildcard)"},
+                "file_format": {"type": "string", "description": "File format", "enum": ["csv", "json", "parquet", "avro"]}
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dataset created",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean"},
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "dataset_name": {"type": "string"},
+                    "type": {"type": "string"},
+                    "message": {"type": "string"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Bad request", "schema": {"$ref": "#/definitions/ErrorResponse"}},
+          "500": {"description": "Server error", "schema": {"$ref": "#/definitions/ErrorResponse"}}
+        }
+      }
+    },
+    "/adf/datasets/adls": {
+      "post": {
+        "operationId": "createDatasetAdls",
+        "summary": "Create ADLS dataset",
+        "description": "Create an ADLS Gen2 dataset in ADF.",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["dataset_name", "linked_service_name", "filesystem"],
+              "properties": {
+                "dataset_name": {"type": "string", "description": "Name for the new dataset"},
+                "linked_service_name": {"type": "string", "description": "ADLS Gen2 linked service"},
+                "filesystem": {"type": "string", "description": "ADLS filesystem name"},
+                "folder_path": {"type": "string", "description": "Folder path within filesystem"},
+                "file_name": {"type": "string", "description": "Optional file name"},
+                "file_format": {"type": "string", "description": "File format", "enum": ["csv", "json", "parquet", "avro"]}
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dataset created",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean"},
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "dataset_name": {"type": "string"},
+                    "type": {"type": "string"},
+                    "message": {"type": "string"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Bad request", "schema": {"$ref": "#/definitions/ErrorResponse"}},
+          "500": {"description": "Server error", "schema": {"$ref": "#/definitions/ErrorResponse"}}
+        }
+      }
+    },
+    "/adf/datasets/sql": {
+      "post": {
+        "operationId": "createDatasetSql",
+        "summary": "Create SQL dataset",
+        "description": "Create an Azure SQL / Synapse dataset in ADF.",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["dataset_name", "linked_service_name", "schema_name", "table_name"],
+              "properties": {
+                "dataset_name": {"type": "string", "description": "Name for the new dataset"},
+                "linked_service_name": {"type": "string", "description": "SQL linked service"},
+                "schema_name": {"type": "string", "description": "Database schema name"},
+                "table_name": {"type": "string", "description": "Table name"}
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dataset created",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean"},
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "dataset_name": {"type": "string"},
+                    "type": {"type": "string"},
+                    "message": {"type": "string"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Bad request", "schema": {"$ref": "#/definitions/ErrorResponse"}},
+          "500": {"description": "Server error", "schema": {"$ref": "#/definitions/ErrorResponse"}}
+        }
+      }
+    },
+    "/adf/pipelines/create": {
+      "post": {
+        "operationId": "createPipeline",
+        "summary": "Create copy pipeline",
+        "description": "Create a complete copy pipeline in ADF with automatic schema mapping, staging detection, and dataset creation.",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["pipeline_name", "source_dataset", "sink_dataset", "source_type", "sink_type"],
+              "properties": {
+                "pipeline_name": {"type": "string", "description": "Name for the new pipeline"},
+                "source_dataset": {"type": "string", "description": "Source dataset name"},
+                "sink_dataset": {"type": "string", "description": "Sink dataset name"},
+                "source_type": {"type": "string", "description": "Source type", "enum": ["blob", "adls", "sql"]},
+                "sink_type": {"type": "string", "description": "Sink type", "enum": ["blob", "adls", "sql"]},
+                "auto_map_columns": {"type": "boolean", "description": "Auto-map columns using fuzzy matching", "default": true},
+                "staging_linked_service": {"type": "string", "description": "Staging linked service (required for SQL sinks)"},
+                "staging_container": {"type": "string", "description": "Staging container name"},
+                "description": {"type": "string", "description": "Pipeline description"}
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pipeline created",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean"},
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "pipeline_name": {"type": "string"},
+                    "column_mappings": {"$ref": "#/definitions/ColumnMapping"},
+                    "staging_used": {"type": "boolean"},
+                    "message": {"type": "string"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Bad request", "schema": {"$ref": "#/definitions/ErrorResponse"}},
+          "500": {"description": "Server error", "schema": {"$ref": "#/definitions/ErrorResponse"}}
+        }
+      }
+    },
+    "/adf/factory/health": {
+      "post": {
+        "operationId": "getFactoryHealth",
+        "summary": "Factory health report",
+        "description": "Generate a factory-wide health report with pipeline run statistics, failure analysis, and recommendations.",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": false,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "days": {"type": "integer", "description": "Number of days to look back (1-30)", "default": 7},
+                "include_activity_details": {"type": "boolean", "description": "Include activity-level details", "default": false}
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Health report",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean"},
+                "data": {"$ref": "#/definitions/HealthReport"}
+              }
+            }
+          },
+          "500": {"description": "Server error", "schema": {"$ref": "#/definitions/ErrorResponse"}}
+        }
+      }
+    },
+    "/adf/pipelines/diagnose": {
+      "post": {
+        "operationId": "diagnosePipelineFailure",
+        "summary": "Diagnose pipeline failure",
+        "description": "Perform root cause analysis for a failed pipeline run. Returns structured diagnosis with suggested fixes.",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["run_id"],
+              "properties": {
+                "run_id": {"type": "string", "description": "Failed pipeline run ID"},
+                "pipeline_name": {"type": "string", "description": "Pipeline name (optional, for context)"}
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Diagnosis result",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {"type": "boolean"},
+                "data": {"$ref": "#/definitions/DiagnosisResult"}
+              }
+            }
+          },
+          "400": {"description": "Bad request", "schema": {"$ref": "#/definitions/ErrorResponse"}},
+          "404": {"description": "Run not found", "schema": {"$ref": "#/definitions/ErrorResponse"}},
+          "500": {"description": "Server error", "schema": {"$ref": "#/definitions/ErrorResponse"}}
+        }
+      }
+    }
+  },
+  "definitions": {
+    "ErrorResponse": {
+      "type": "object",
+      "properties": {
+        "success": {"type": "boolean", "example": false},
+        "error": {"type": "string"},
+        "code": {"type": "integer"}
+      }
+    },
+    "PipelineRunStatus": {
+      "type": "object",
+      "properties": {
+        "run_id": {"type": "string"},
+        "pipeline_name": {"type": "string"},
+        "status": {"type": "string", "enum": ["Succeeded", "Failed", "InProgress", "Cancelled", "Queued"]},
+        "start_time": {"type": "string", "format": "date-time"},
+        "end_time": {"type": "string", "format": "date-time"},
+        "duration_seconds": {"type": "integer"},
+        "error": {"type": "string"},
+        "activities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "status": {"type": "string"},
+              "error": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "DatasetSchema": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "type": {"type": "string"}
+            }
+          }
+        },
+        "row_count_estimate": {"type": "integer"},
+        "file_size_bytes": {"type": "integer"}
+      }
+    },
+    "ColumnMapping": {
+      "type": "object",
+      "properties": {
+        "confirmed_count": {"type": "integer", "description": "Columns mapped with >= 95% confidence"},
+        "suggested_count": {"type": "integer", "description": "Columns mapped with 75-94% confidence"},
+        "unresolved_count": {"type": "integer", "description": "Columns with no match found"},
+        "summary": {"type": "string", "description": "Human-readable mapping summary"}
+      }
+    },
+    "HealthReport": {
+      "type": "object",
+      "properties": {
+        "factory_name": {"type": "string"},
+        "report_period": {"type": "string"},
+        "summary": {
+          "type": "object",
+          "properties": {
+            "total_runs": {"type": "integer"},
+            "succeeded": {"type": "integer"},
+            "failed": {"type": "integer"},
+            "cancelled": {"type": "integer"},
+            "success_rate_pct": {"type": "number"}
+          }
+        },
+        "top_failing_pipelines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "failure_count": {"type": "integer"},
+              "last_error": {"type": "string"}
+            }
+          }
+        },
+        "slowest_pipelines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "avg_duration_seconds": {"type": "integer"}
+            }
+          }
+        },
+        "recommendation": {"type": "string"}
+      }
+    },
+    "DiagnosisResult": {
+      "type": "object",
+      "properties": {
+        "run_id": {"type": "string"},
+        "pipeline_name": {"type": "string"},
+        "status": {"type": "string"},
+        "failed_at": {"type": "string", "format": "date-time"},
+        "duration_before_failure_seconds": {"type": "integer"},
+        "failed_activity": {
+          "type": "object",
+          "properties": {
+            "name": {"type": "string"},
+            "type": {"type": "string"},
+            "error_code": {"type": "string"},
+            "error_message": {"type": "string"},
+            "suggested_fix": {"type": "string"}
+          }
+        },
+        "root_cause_summary": {"type": "string"},
+        "recommended_actions": {
+          "type": "array",
+          "items": {"type": "string"}
+        }
+      }
+    }
+  }
+}
